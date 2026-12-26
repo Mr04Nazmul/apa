@@ -376,18 +376,34 @@ vEl.onplaying=()=>{vEnd=now()+(vEl.duration||6)-vEl.currentTime};vEl.onended=()=
 function hushVoice(){clearTimeout(vWait);vTok++;vEl.pause();vEnd=0;vHeld=''}
 function speak(n,direct){const tk=++vTok;vName=n;vHeld='';vEl.src=!direct&&VO[n]||'sfx/'+n+'.mp3';vEl.muted=false;vEnd=now()+8;
  const p=vEl.play();p?.catch?.(e=>{if(tk!=vTok)return;if(e.name=='NotAllowedError')vHeld=n;else if(!direct&&VO[n])speak(n,true);else vEnd=0})}
-// one meme after another for as long as the switch is on; the deck runs through every clip before repeating
-let deck=[];function chatter(){if(!meme||muted||now()<vEnd+.35)return;if(!deck.length)deck=['pakhi','okilagche','thanda','ahare','reels','gali1','chulkani','hetteri','tarek','gali2','masud','dhurbal','kawwa','gali3','situation','unnoyon','cheterbal','gorib','chor','rag','desh','bolenki','gu','bosun'].sort(()=>R()-.5);voice(deck.pop())}
+// Reserve the harsher clips for impacts and game over.
+const hits=['dhurbal','gali1','chulkani','rag','hetteri'];
+const losses=['cheterbal','gali3','gaar','gali2','gu'];
+const chatterPool=CLIPS.filter(n=>![...hits,...losses,'salam','gorib','okilagche','desh'].includes(n));
+let deck=[],priority=0;
+function chatter(){
+ if(!meme||muted||vHeld||now()<vEnd+.08||!vEl.paused&&!vEl.ended)return;
+ if(!deck.length)deck=chatterPool.slice().sort(()=>R()-.5);
+ voice(deck.pop());
+}
 const quiet=()=>mode=='run'&&segs[cur]?.mem;
-function voice(n,strong,at=0){if(!meme||muted||quiet()||now()<vEnd&&!strong)return;clearTimeout(vWait);vlog.push(n);if(!at)return speak(n);
- vTok++;vEl.pause();vEnd=now()+at+1;vWait=setTimeout(()=>speak(n),at*1e3)}
+function voice(n,strong,at=0,level=strong?1:0){
+ if(!meme||muted)return;
+ if((vHeld||now()<vEnd||!vEl.paused&&!vEl.ended)&&(!strong||level<priority))return;
+ hushVoice();priority=level;vlog.push(n);
+ if(!at)return speak(n);
+ vEnd=now()+at+1;
+ vWait=setTimeout(()=>{
+   if(mode=='pause'||document.hidden){vHeld=n;return}
+   speak(n)
+ },at*1e3)}
 function tone(f,f2,d,v,type='sine',at=0){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(mg);o.start(t);o.stop(t+d+.02)}
 const sfx={coin(){tone(1050,1060,.08,.14,'triangle');tone(1570,1580,.16,.12,'triangle',.06)},jump(){tone(300,640,.2,.16,'triangle')},slide(){tone(420,160,.25,.12,'sawtooth')},hit(){tone(150,50,.3,.6,'square')},pow(){[523,659,784,1046].forEach((f,i)=>tone(f,f,.16,.16,'triangle',i*.07))},turn(){tone(500,760,.12,.1)},end(){[392,330,262,196].forEach((f,i)=>tone(f,f*.97,.3,.2,'triangle',i*.18))},splash(){tone(1500,220,.55,.2);tone(700,60,.5,.35,'sawtooth',.55);[0,1,2].forEach(i=>tone(300+i*90,700+i*120,.09,.18,'sine',.95+i*.13))},
  boom(){tone(95,32,1.1,.8);tone(190,60,.35,.3,'triangle')},moo(){tone(135,175,.25,.28,'sawtooth');tone(175,105,.75,.3,'sawtooth',.23)},horn(){for(const a of[0,.2]){tone(415,410,.15,.16,'square',a);tone(523,518,.15,.12,'square',a)}},bell(){for(let i=0;i<7;i++)tone(i%2?2350:2800,i%2?2340:2790,.09,.16,'triangle',i*.065)},
  boing(){for(let i=0;i<6;i++)tone(i%2?210:420-i*20,i%2?400-i*20:200,.09,.22-i*.03,'triangle',i*.075)},poot(){for(let i=0;i<5;i++)tone(118-i*9,88-i*7,.07,.22,'sawtooth',i*.055)},
  sad(at=0){[311,294,277].forEach((f,i)=>tone(f,f*.98,.3,.16,'sawtooth',at+i*.32));for(let i=0;i<6;i++)tone(i%2?255:266,i%2?266:252,.15,.17-i*.02,'sawtooth',at+.96+i*.13)}};
 const NOTE=[0,392,440,523,587,659,784,880],TUNE='5 0 6 5 3 0 2 3 5 0 6 7 6 5 3 0 2 0 3 5 3 2 1 0 2 3 2 1 1 0 0 0'.split(' ').map(Number),DH='x..o x.oo x..o xoxo'.replace(/ /g,'');
-setInterval(()=>{if((endKind=='caught'||endKind=='win')&&mode=='end'&&!document.hidden)tone(95,48,.12,.3,'square');if(mode=='over'&&!document.hidden)chatter();if(mode!='run'||document.hidden||quiet())return;const n=TUNE[beat%32],k=DH[beat%16],q=now()<vEnd?.3:1;if(n)tone(NOTE[n],NOTE[n],.24,.055*q,'triangle');if(k=='x')tone(125,55,.18,.4*q);if(k=='o')tone(330,210,.07,.13*q,'triangle');chatter();beat++},165);
+setInterval(()=>{if((endKind=='caught'||endKind=='win')&&mode=='end'&&!document.hidden)tone(95,48,.12,.3,'square');if(mode=='over'&&!document.hidden)chatter();if(mode!='run'||document.hidden)return;if(quiet()){chatter();return}const n=TUNE[beat%32],k=DH[beat%16],q=now()<vEnd?.3:1;if(n)tone(NOTE[n],NOTE[n],.24,.055*q,'triangle');if(k=='x')tone(125,55,.18,.4*q);if(k=='o')tone(330,210,.07,.13*q,'triangle');chatter();beat++},165);
 
 /* ---------- state ---------- */
 let mode='menu',cur=0,d=12,px=0,lane=1,y=0,vy=0,speed=13,dist0=0,coins=0,slide=0,want=0,ph=0,yaw=0,mix=0,chase=3,hurt=0,safe=0,mag=0,cha=0,shake=0,endT=0,endKind='',trail=[],best=0,buf=0,tNow=0,seenTurn=0,side=-1.9,chNow=0,base=0,chScore=0;
@@ -398,16 +414,18 @@ function reset(c=0){segN=segOf(c);chNow=c;while(segs.length){const s=segs.shift(
 const show=id=>['menu','hud','over','paused'].forEach(k=>$(k).hidden=k!=id);
 let msgT;function say(t,ms=1100){$('msg').textContent=t;$('msg').style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').style.opacity=0,ms)}
 function enter(c){chNow=c;chScore=score();const x=CH[c];
- if(x.k=='mem'){hushVoice();hurt=0;tone(196,196,2.4,.12);tone(294,294,2.4,.07)}else{tone(392,392,.25,.14,'triangle');tone(587,587,.4,.14,'triangle',.14)}}
-function start(c=0){$('msg').style.marginTop='';audio();base=c?chScore:0;reset(c);mode='run';mix=0;CH[c].k=='mem'?hushVoice():voice('salam',true);show('hud');document.activeElement?.blur()}
-function finish(kind){if(mode!='run')return;mode='end';endKind=kind;endT=0;if(kind=='win'){sfx.pow();voice('desh',true,1);return}$('msg').style.opacity=0;$('msg').style.marginTop=kind=='caught'?'56vh':'';if(kind=='caught')for(const o of segs[cur].obs)if(o.m&&Math.abs(o.d-d)<16)o.m.visible=false;if(kind=='caught')for(const c of segs[cur].coins)if(Math.abs(c.d-d)<16)c.on=false;if(kind=='water'){sfx.splash();voice('thanda',true,1.05)}else{sfx.boom();voice(kind=='wall'?(fails++%2?'gu':'reels'):'gaar',true,.25)}sfx.sad(kind=='caught'?3.9:kind=='water'?2.6:1.9)}
-function results(){const sc=score(),nb=sc>best;if(nb){best=sc;voice(R()<.5?'unnoyon':'chor',false,2.6);try{localStorage.hr_best=best}catch{}}
+ if(x.k=='mem'){hurt=0;tone(196,196,2.4,.12);tone(294,294,2.4,.07)}else{tone(392,392,.25,.14,'triangle');tone(587,587,.4,.14,'triangle',.14)}}
+function start(c=0){$('msg').style.marginTop='';audio();base=c?chScore:0;reset(c);mode='run';mix=0;hushVoice();voice('salam',true);show('hud');document.activeElement?.blur()}
+function finish(kind){if(mode!='run')return;mode='end';endKind=kind;endT=0;if(kind=='win'){sfx.pow();voice('desh',true,1);return}$('msg').style.opacity=0;$('msg').style.marginTop=kind=='caught'?'56vh':'';if(kind=='caught')for(const o of segs[cur].obs)if(o.m&&Math.abs(o.d-d)<16)o.m.visible=false;if(kind=='caught')for(const c of segs[cur].coins)if(Math.abs(c.d-d)<16)c.on=false;if(kind=='water')sfx.splash();else sfx.boom();
+ voice(losses[fails++%losses.length],true,.12,3);
+ sfx.sad(kind=='caught'?3.9:kind=='water'?2.6:1.9)}
+function results(){const sc=score(),nb=sc>best;if(nb){best=sc;try{localStorage.hr_best=best}catch{}}
  $('why').textContent={caught:'ধরা খেয়ে গেলেন!',water:'ঝপাং! পানিতে!',wall:'মোড় মিস!'}[endKind]||'হেলিকপ্টারে ইন্ডিয়া!';
  $('joke').textContent={caught:'হেলিকপ্টারে করে আর ইন্ডিয়া যাওয়া হলো না 😭',water:'ফাঁকা জায়গায় উপরে সোয়াইপ করে লাফ দাও।',wall:'তীর যেদিকে, সেদিকে সোয়াইপ করো।'}[endKind]||'৫ আগস্ট। হেলিকপ্টার ধরা গেছে!';
  const go=endKind!='win'&&chNow>0;$('again').textContent=go?CH[chNow].d+' থেকে আবার':'আবার খেলো';$('again').onclick=()=>start(go?chNow:0);$('zero').hidden=!go;
  $('fs').textContent=bn(sc);$('fc').textContent=bn(coins);$('fb').textContent=nb?'নতুন রেকর্ড!':'সেরা '+bn(best);show('over');$('again').focus({preventScroll:true})}
 let quip=0,fails=0;
-function bump(ty){if(safe>0||cha>0)return;({cow:sfx.moo,cng:sfx.horn,rick:sfx.bell}[ty]||sfx.boing)();sfx.hit();shake=calm?0:.35;if(hurt>0)return finish('caught');if(ty=='cow')voice('bolenki',true,.3);else voice(['gali2','tarek','dhurbal','rag','gali3','kawwa','cheterbal','situation','gali1','chulkani','hetteri','masud','bosun'][quip++%13],true,.3);hurt=7;safe=1.3;speed=Math.max(12,speed*.8);say('সাবধান, লোকটা কাছে!',1500);puff(her.g.position.clone().setY(1),10,'#e58a52')}
+function bump(ty){if(safe>0||cha>0)return;({cow:sfx.moo,cng:sfx.horn,rick:sfx.bell}[ty]||sfx.boing)();sfx.hit();shake=calm?0:.35;if(hurt>0)return finish('caught');voice(hits[quip++%hits.length],true,.06,2);hurt=7;safe=1.3;speed=Math.max(12,speed*.8);say('সাবধান, লোকটা কাছে!',1500);puff(her.g.position.clone().setY(1),10,'#e58a52')}
 function act(a){if(mode!='run')return;const s=segs[cur];
  if(a=='L'||a=='R'){const k=a=='R'?1:-1;if(d>s.L-13){if(k==s.turn&&!want){want=k;sfx.turn()}else if(k!=s.turn)say('ওদিকে না!',500)}else{const l=clamp(lane+k,0,2);if(l!=lane){lane=l;sfx.turn()}}}
  if(a=='U'){if(y<=.02&&vy<=0){vy=9.8;slide=0;sfx.jump()}else buf=.16}
@@ -418,9 +436,9 @@ let sw=null;addEventListener('pointerdown',e=>{if(!e.target.closest('button'))sw
 addEventListener('pointermove',e=>{if(!sw||e.pointerId!=sw.id)return;const a=e.clientX-sw.x,b=e.clientY-sw.y;if(Math.hypot(a,b)>26){act(Math.abs(a)>Math.abs(b)?(a>0?'R':'L'):(b>0?'D':'U'));sw=null}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,()=>sw=null);
 const hushIf=()=>{hush?.pause();if(mode!='pause')hushVoice()};
-function pause(){if(mode=='run'){mode='pause';if(now()<vEnd)vEl.pause();show('paused')}}function resume(){if(mode=='pause'){audio();mode='run';show('hud');if(vEl.src&&!vEl.ended&&vEl.paused&&vEnd&&meme&&!muted)vEl.play()?.catch?.(()=>{vEnd=0});else vEnd=0}}
+function pause(){if(mode=='run'){mode='pause';if(now()<vEnd)vEl.pause();show('paused')}}function resume(){if(mode=='pause'){audio();mode='run';show('hud');if(vHeld&&meme&&!muted)speak(vHeld);else if(vEl.src&&!vEl.ended&&vEl.paused&&vEnd&&meme&&!muted)vEl.play()?.catch?.(()=>{vEnd=0});else vEnd=0}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();hushIf()}});
-for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>{if(mode=='menu')return;if(ac&&ac.state!='running')audio();if(vHeld&&!muted&&meme&&!quiet())speak(vHeld)},{passive:true});
+for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>{if(mode=='menu')return;if(ac&&ac.state!='running')audio();if(vHeld&&!muted&&meme&&mode!='pause'&&!document.hidden)speak(vHeld)},{passive:true});
 const mu=()=>$('wav').style.display=muted?'none':'';mu();
 $('play').onclick=$('zero').onclick=()=>start();$('pause').onclick=pause;$('resume').onclick=resume;
 const mb=()=>{$('meme2').setAttribute('aria-pressed',meme)};mb();
@@ -488,7 +506,7 @@ function tick(dt){
    // hovers behind her, then climbs off towards the sky
    const e=Math.max(0,endT-1.3),f=e*e*.35+e*.35,u=Math.min(f,46);w2(s,Math.max(px-(port0()?4.2:6.4),-7)-u*.45,(port0()?6.6:5.4)+Math.min(u*.3,12)+Math.sin(t*2.2)*.14,d-9-u,heli.position);
    heli.visible=f<46;heli.rotation.set(0,s.th+PI/2+Math.min(1,e*.5)*.75,Math.sin(t*1.7)*.05);rot.rotation.y=t*26;rot2.rotation.x=t*31;
-   if(endT-dt<1.3&&endT>=1.3)voice('milon',true,.4),say('হেলিকপ্টার চলে গেল!',1500)}
+   if(endT-dt<1.3&&endT>=1.3)say('হেলিকপ্টার চলে গেল!',1500)}
   if(mode=='end'&&endT>(endKind=='caught'?3.1:endKind=='win'?4:1.5)){mode='over';results()}}
  // camera
  const back=mode=='run'||(mode=='end'||mode=='over')&&endKind!='caught',port=cam.aspect<.8;
