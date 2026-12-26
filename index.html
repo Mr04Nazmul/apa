@@ -29,6 +29,7 @@ button.tog{font-size:16px;min-height:44px;padding:8px 18px 5px;background:#0d4a5
 .coin::before{content:"৳";display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#ffc928;border:2px solid #a86400;color:#7a4300;font-size:16px;text-shadow:none}
 .sp{flex:1}
 .ic{min-height:46px;width:46px;padding:0;border-radius:13px;background:#0d4a5a;border-bottom:4px solid #06303b;display:grid;place-items:center}
+.ic.mm{font-size:16px;line-height:1;position:relative}.mm[aria-pressed=false]{background:#5b6468;border-color:#3b4245;color:#cfd6d8}.mm[aria-pressed=false]::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:3px;border-radius:2px;background:#ff5a5a;transform:rotate(-32deg)}
 .ic svg{width:22px;height:22px;fill:#fff}
 #msg{margin:12vh auto 0;font-weight:800;font-size:clamp(27px,7vw,44px);line-height:1.1;text-align:center;text-shadow:0 3px 0 #7d0c39,0 5px 12px #0009;opacity:0;transition:opacity .15s;pointer-events:none}
 #pow{width:170px;margin-top:8px;font-weight:700;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -48,13 +49,14 @@ button.tog{font-size:16px;min-height:44px;padding:8px 18px 5px;background:#0d4a5
 <div class="ui" id="menu" hidden>
  <div><h1>হাসিনা রান</h1><p>লোকটা ধরার আগে হেলিকপ্টার ধরো।</p></div>
  <div class="low">
-  <button id="play">দৌড় শুরু</button><div class="btns"><button id="gali" class="tog" aria-pressed="true">গালি: চালু</button></div>
+  <button id="play">দৌড় শুরু</button><div class="btns"><button id="meme" class="tog" aria-pressed="true">মিম: চালু</button><button id="gali" class="tog" aria-pressed="true">গালি: চালু</button></div>
   <div class="how"><span>ডানে-বামে সোয়াইপ: সরো, মোড়ে ঘোরো</span><span>উপরে: লাফ</span><span>নিচে: স্লাইড</span></div>
   <p class="small">কিবোর্ডে তীর চিহ্ন বা WASD। এটি একটি কার্টুন প্যারোডি।</p>
  </div>
 </div>
 <div class="ui" id="hud" hidden>
  <div class="top"><div><div class="num" id="sc">০</div><div class="coin" id="cn">০</div></div><span class="sp"></span>
+  <button class="ic mm" id="meme2" aria-label="মিম ভয়েস চালু বা বন্ধ" aria-pressed="true">মিম</button>
   <button class="ic" id="mute" aria-label="শব্দ চালু বা বন্ধ"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path id="wav" d="M15 8a5 5 0 010 8v-2a3 3 0 000-4zM15 3.5a9 9 0 010 17v-2.2a7 7 0 000-12.6z"/></svg></button>
   <button class="ic" id="pause" aria-label="থামাও"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button></div>
  <div id="pow" hidden><span id="pn"></span><i id="pb"></i></div>
@@ -348,17 +350,17 @@ let hush=null;function unmuteIOS(){try{if(navigator.audioSession){navigator.audi
  hush.play().catch(()=>{})}
 function audio(){unmuteIOS();try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(!mg){mg=ac.createGain();mg.connect(ac.destination)}mg.gain.value=muted?0:.5;ac.resume()?.catch?.(()=>{});loadVoices()}catch{}}
 /* meme clips live in sfx/; one speaks at a time, and a strong line may cut in. SAFE gives the clean stand-in when gali is off */
-const CLIPS='gali1 gaar reels chulkani rag masud salam ahare bolenki milon thanda pakhi okilagche gorib unnoyon bosun gali2 gali3 dhurbal cheterbal gu hetteri situation tarek kawwa desh chor'.split(' '),SAFE={gali1:'rag',gaar:'ahare',reels:'pakhi',chulkani:'masud',gali2:'rag',gali3:'situation',dhurbal:'bolenki',cheterbal:'bosun',gu:'pakhi',hetteri:'rag'},VO={},vlog=[];let gali=true;try{gali=localStorage.hr_gali!='0'}catch{}
+const CLIPS='gali1 gaar reels chulkani rag masud salam ahare bolenki milon thanda pakhi okilagche gorib unnoyon bosun gali2 gali3 dhurbal cheterbal gu hetteri situation tarek kawwa desh chor'.split(' '),SAFE={gali1:'rag',gaar:'ahare',reels:'pakhi',chulkani:'masud',gali2:'rag',gali3:'situation',dhurbal:'bolenki',cheterbal:'bosun',gu:'pakhi',hetteri:'rag'},VO={},vlog=[];let gali=true,meme=true;try{meme=localStorage.hr_meme!='0'}catch{}try{gali=localStorage.hr_gali!='0'}catch{}
 let vNow=null,vEnd=0,vLoaded=false;
 const RAW={},grab=(n,k=0)=>fetch('sfx/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{if(k>2)throw e;return new Promise(f=>setTimeout(f,700*(k+1))).then(()=>grab(n,k+1))});
 let due=null;for(const n of CLIPS){RAW[n]=grab(n);RAW[n].catch(()=>{})}
 // the callback form also works on older Safari
 const decode=b=>new Promise((ok,no)=>{const p=ac.decodeAudioData(b,ok,no);p?.catch?.(no)});
 function loadVoices(){if(vLoaded)return;vLoaded=true;for(const n of CLIPS)RAW[n].then(b=>decode(b.slice(0))).then(b=>{VO[n]=b;if(due&&due.n==n&&ac.currentTime<due.t){due=null;voice(n,true)}}).catch(()=>{})}
-// a meme line every few seconds of running, never the same one twice in a row
-let deck=[];function chatter(){if(!ac||muted||ac.currentTime<vEnd+4.5||dist0<30)return;if(!deck.length)deck=['tarek','gali2','masud','dhurbal','kawwa','gali3','situation','unnoyon','cheterbal','gorib','chor','rag','desh','bolenki','gu','bosun'].sort(()=>R()-.5);voice(deck.pop())}
+// one meme after another for as long as the switch is on; the deck runs through every clip before repeating
+let deck=[];function chatter(){if(!meme||!ac||muted||ac.currentTime<vEnd+.35)return;if(!deck.length)deck=['pakhi','okilagche','thanda','ahare','reels','gali1','chulkani','hetteri','tarek','gali2','masud','dhurbal','kawwa','gali3','situation','unnoyon','cheterbal','gorib','chor','rag','desh','bolenki','gu','bosun'].sort(()=>R()-.5);voice(deck.pop())}
 const quiet=()=>mode=='run'&&segs[cur]?.mem;
-function voice(n,strong,at=0){if(quiet())return;if(!gali)n=SAFE[n]||n;if(!ac||muted)return;if(!VO[n]){if(strong)due={n,t:ac.currentTime+3};return}if(ac.currentTime<vEnd){if(!strong)return;try{vNow.stop()}catch{}}
+function voice(n,strong,at=0){if(!meme||quiet())return;if(!gali)n=SAFE[n]||n;if(!ac||muted)return;if(!VO[n]){if(strong)due={n,t:ac.currentTime+3};return}if(ac.currentTime<vEnd){if(!strong)return;try{vNow.stop()}catch{}}
  const b=ac.createBufferSource(),g=ac.createGain();b.buffer=VO[n];g.gain.value=2.1;b.connect(g).connect(mg);b.start(ac.currentTime+at);vNow=b;vEnd=ac.currentTime+at+VO[n].duration;vlog.push(n)}
 function tone(f,f2,d,v,type='sine',at=0){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(mg);o.start(t);o.stop(t+d+.02)}
 const sfx={coin(){tone(1050,1060,.08,.14,'triangle');tone(1570,1580,.16,.12,'triangle',.06)},jump(){tone(300,640,.2,.16,'triangle')},slide(){tone(420,160,.25,.12,'sawtooth')},hit(){tone(150,50,.3,.6,'square')},pow(){[523,659,784,1046].forEach((f,i)=>tone(f,f,.16,.16,'triangle',i*.07))},turn(){tone(500,760,.12,.1)},end(){[392,330,262,196].forEach((f,i)=>tone(f,f*.97,.3,.2,'triangle',i*.18))},splash(){tone(1500,220,.55,.2);tone(700,60,.5,.35,'sawtooth',.55);[0,1,2].forEach(i=>tone(300+i*90,700+i*120,.09,.18,'sine',.95+i*.13))},
@@ -366,7 +368,7 @@ const sfx={coin(){tone(1050,1060,.08,.14,'triangle');tone(1570,1580,.16,.12,'tri
  boing(){for(let i=0;i<6;i++)tone(i%2?210:420-i*20,i%2?400-i*20:200,.09,.22-i*.03,'triangle',i*.075)},poot(){for(let i=0;i<5;i++)tone(118-i*9,88-i*7,.07,.22,'sawtooth',i*.055)},
  sad(at=0){[311,294,277].forEach((f,i)=>tone(f,f*.98,.3,.16,'sawtooth',at+i*.32));for(let i=0;i<6;i++)tone(i%2?255:266,i%2?266:252,.15,.17-i*.02,'sawtooth',at+.96+i*.13)}};
 const NOTE=[0,392,440,523,587,659,784,880],TUNE='5 0 6 5 3 0 2 3 5 0 6 7 6 5 3 0 2 0 3 5 3 2 1 0 2 3 2 1 1 0 0 0'.split(' ').map(Number),DH='x..o x.oo x..o xoxo'.replace(/ /g,'');
-setInterval(()=>{if((endKind=='caught'||endKind=='win')&&mode=='end'&&!document.hidden)tone(95,48,.12,.3,'square');if(mode!='run'||document.hidden||quiet())return;const n=TUNE[beat%32],k=DH[beat%16],q=ac&&ac.currentTime<vEnd?.3:1;if(n)tone(NOTE[n],NOTE[n],.24,.055*q,'triangle');if(k=='x')tone(125,55,.18,.4*q);if(k=='o')tone(330,210,.07,.13*q,'triangle');chatter();beat++},165);
+setInterval(()=>{if((endKind=='caught'||endKind=='win')&&mode=='end'&&!document.hidden)tone(95,48,.12,.3,'square');if(mode=='over'&&!document.hidden)chatter();if(mode!='run'||document.hidden||quiet())return;const n=TUNE[beat%32],k=DH[beat%16],q=ac&&ac.currentTime<vEnd?.3:1;if(n)tone(NOTE[n],NOTE[n],.24,.055*q,'triangle');if(k=='x')tone(125,55,.18,.4*q);if(k=='o')tone(330,210,.07,.13*q,'triangle');chatter();beat++},165);
 
 /* ---------- state ---------- */
 let mode='menu',cur=0,d=12,px=0,lane=1,y=0,vy=0,speed=13,dist0=0,coins=0,slide=0,want=0,ph=0,yaw=0,mix=0,chase=3,hurt=0,safe=0,mag=0,cha=0,shake=0,endT=0,endKind='',trail=[],best=0,buf=0,tNow=0,seenTurn=0,side=-1.9,chNow=0,base=0,chScore=0;
@@ -402,6 +404,8 @@ for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>
 const mu=()=>$('wav').style.display=muted?'none':'';mu();
 $('play').onclick=$('zero').onclick=()=>start();$('pause').onclick=pause;$('resume').onclick=resume;
 const gb=()=>{$('gali').textContent='গালি: '+(gali?'চালু':'বন্ধ');$('gali').setAttribute('aria-pressed',gali)};gb();$('gali').onclick=()=>{gali=!gali;gb();try{localStorage.hr_gali=gali?1:0}catch{}};
+const mb=()=>{$('meme').textContent='মিম: '+(meme?'চালু':'বন্ধ');for(const i of['meme','meme2'])$(i).setAttribute('aria-pressed',meme)};mb();
+const flipMeme=e=>{meme=!meme;mb();try{localStorage.hr_meme=meme?1:0}catch{}if(!meme){due=null;vEnd=0;try{vNow.stop()}catch{}}else if(muted){muted=false;mu();try{localStorage.hr_mute=0}catch{}}audio();e.currentTarget.blur()};$('meme').onclick=$('meme2').onclick=flipMeme;
 $('mute').onclick=()=>{muted=!muted;mu();audio();try{localStorage.hr_mute=muted?1:0}catch{}$('mute').blur()};
 
 /* ---------- loop ---------- */
